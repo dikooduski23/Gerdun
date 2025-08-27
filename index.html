@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billiards Hall Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    #endSessionModal { transition: opacity 0.3s ease-in-out; }
+  </style>
+</head>
+<body class="bg-gray-800">
+
+  <div class="min-h-screen text-white p-4 sm:p-6 lg:p-8">
+    <div class="max-w-7xl mx-auto">
+      <header class="text-center mb-8">
+        <h1 class="text-5xl font-extrabold tracking-tight text-white sm:text-6xl">
+          Billiards Hall Manager
+        </h1>
+        <p class="mt-4 text-xl text-gray-300">Live Timers & Billing Dashboard</p>
+      </header>
+      <main id="tables-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></main>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="endSessionModal" class="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50 p-4 hidden opacity-0">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md transform transition-all duration-300 scale-95" id="modal-content">
+      <div class="p-8 text-center">
+        <h2 class="text-3xl font-bold text-gray-800 mb-2">Session Ended</h2>
+        <p id="modal-table-name" class="text-lg text-gray-600 mb-6">Summary for Table X</p>
+        <div class="space-y-4 text-left bg-gray-50 p-6 rounded-lg">
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-gray-700">Total Time Played:</span>
+            <span id="modal-total-time" class="text-2xl font-bold text-indigo-600">0 minutes</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-gray-700">Final Price:</span>
+            <span id="modal-final-price" class="text-2xl font-bold text-green-600">0 IQD</span>
+          </div>
+        </div>
+        <button id="close-modal-btn" class="mt-8 w-full bg-indigo-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 transition-transform transform hover:scale-105">
+          Close & Reset Table
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tables = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1, running: false, startTime: null, timer: null, elapsed: 0, price: 0
+    }));
+    const ratePerHour = 2000;
+    const grid = document.getElementById("tables-grid");
+
+    const modal = document.getElementById("endSessionModal");
+    const modalTableName = document.getElementById("modal-table-name");
+    const modalTotalTime = document.getElementById("modal-total-time");
+    const modalFinalPrice = document.getElementById("modal-final-price");
+    const closeModalBtn = document.getElementById("close-modal-btn");
+    let activeTable = null;
+
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+    function calculatePrice(ms) {
+      return Math.floor((ms / 3600000) * ratePerHour);
+    }
+
+    function createTableCard(table) {
+      const card = document.createElement("div");
+      card.className = "bg-gray-900 rounded-xl shadow-lg p-6 flex flex-col items-center";
+
+      const title = document.createElement("h2");
+      title.className = "text-2xl font-bold mb-4";
+      title.textContent = `Table ${table.id}`;
+      card.appendChild(title);
+
+      const timerDisplay = document.createElement("p");
+      timerDisplay.className = "text-4xl font-mono mb-4";
+      timerDisplay.textContent = "00:00:00";
+      card.appendChild(timerDisplay);
+
+      const priceDisplay = document.createElement("p");
+      priceDisplay.className = "text-xl text-green-400 mb-6";
+      priceDisplay.textContent = "0 IQD";
+      card.appendChild(priceDisplay);
+
+      const btn = document.createElement("button");
+      btn.className = "w-full py-2 px-4 rounded-lg font-bold transition transform hover:scale-105";
+      btn.textContent = "Start";
+      card.appendChild(btn);
+
+      btn.onclick = () => {
+        if (!table.running) {
+          table.running = true;
+          table.startTime = Date.now() - table.elapsed;
+          btn.textContent = "End";
+          btn.className = "w-full py-2 px-4 rounded-lg font-bold bg-red-600 text-white hover:bg-red-700";
+          table.timer = setInterval(() => {
+            table.elapsed = Date.now() - table.startTime;
+            timerDisplay.textContent = formatTime(table.elapsed);
+            priceDisplay.textContent = calculatePrice(table.elapsed) + " IQD";
+          }, 1000);
+        } else {
+          clearInterval(table.timer);
+          table.running = false;
+          activeTable = table;
+          modalTableName.textContent = `Summary for Table ${table.id}`;
+          modalTotalTime.textContent = formatTime(table.elapsed);
+          modalFinalPrice.textContent = calculatePrice(table.elapsed) + " IQD";
+          modal.classList.remove("hidden", "opacity-0");
+          modal.classList.add("opacity-100");
+          document.getElementById("modal-content").classList.add("scale-100");
+        }
+      };
+
+      grid.appendChild(card);
+    }
+    tables.forEach(createTableCard);
+
+    closeModalBtn.onclick = () => {
+      modal.classList.add("opacity-0");
+      setTimeout(() => modal.classList.add("hidden"), 300);
+      if (activeTable) {
+        activeTable.elapsed = 0;
+        activeTable.price = 0;
+        activeTable.running = false;
+      }
+      grid.innerHTML = "";
+      tables.forEach(createTableCard);
+    };
+  </script>
+</body>
+</html>
